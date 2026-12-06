@@ -232,7 +232,12 @@ function resInfo(g) {
   for (const k of Object.keys(g.res || {}).sort()) { const r = g.res[k]; if (r.us != null && r.opp != null) { parts.push(`${r.us}–${r.opp}`); if (r.us > r.opp) w++; else if (r.us < r.opp) l++; } }
   return { w, l, parts, any: parts.length > 0 };
 }
-const resTxt = g => { const r = resInfo(g); return r.any ? `${r.w}–${r.l} (${r.parts.join(', ')})` : ''; };
+// tulos näytetään samassa järjestyksessä kuin ottelun nimi (koti – vieras): vierasottelussa JyLen tulos tulee jälkimmäisenä
+const resTxt = g => {
+  const r = resInfo(g); if (!r.any) return '';
+  if (g.home && g.away && !isOwn(g.home) && isOwn(g.away)) return `${r.l}–${r.w} (${r.parts.map(x => x.split('–').reverse().join('–')).join(', ')})`;
+  return `${r.w}–${r.l} (${r.parts.join(', ')})`;
+};
 const normName = n => (n || '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 const TYPES = ['srv_ok', 'srv_err', 'srv_ace', 'pt', 'att_in', 'err', 'blk', 'blk_soft', 'net', 'rec_good', 'rec_mid', 'rec_err'];
@@ -768,7 +773,7 @@ function updateGame() {
     const maxSet = Math.max(g.set || 1, ...Object.keys(g.sets || {}).map(k => +k.slice(1) || 1));
     const f = S.setFilter === 'all' || +S.setFilter > maxSet ? 'all' : S.setFilter;
     const counts = f === 'all' ? (g.tot || {}) : (g.sets?.['s' + f] || {});
-    main.innerHTML = `<div class="chips" style="padding:8px 10px 0"><button class="chip ${f === 'all' ? 'on' : ''}" data-act="setf" data-id="all">Koko peli</button>${Array.from({ length: maxSet }, (_, i) => `<button class="chip ${f == i + 1 ? 'on' : ''}" data-act="setf" data-id="${i + 1}">Erä ${i + 1}${(() => { const r = g.res?.['s' + (i + 1)]; return r && r.us != null && r.opp != null ? ' (' + r.us + '–' + r.opp + ')' : ''; })()}</button>`).join('')}</div>`
+    main.innerHTML = `<div class="chips" style="padding:8px 10px 0"><button class="chip ${f === 'all' ? 'on' : ''}" data-act="setf" data-id="all">Koko peli</button>${Array.from({ length: maxSet }, (_, i) => `<button class="chip ${f == i + 1 ? 'on' : ''}" data-act="setf" data-id="${i + 1}">Erä ${i + 1}${(() => { const r = g.res?.['s' + (i + 1)]; return r && r.us != null && r.opp != null ? ' (' + (g.home && g.away && !isOwn(g.home) && isOwn(g.away) ? r.opp + '–' + r.us : r.us + '–' + r.opp) + ')' : ''; })()}</button>`).join('')}</div>`
       + imgBtns()
       + teamErrHtml([counts])
       + statTable(statRows(team, counts))
