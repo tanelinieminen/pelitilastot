@@ -1027,6 +1027,13 @@ function imgHead(x, logo, kicker, title, sub) {
   txt(x, title, 48, 228, 54, 800, '#fff', 'left', 984);
   txt(x, sub, 48, 276, 32, 500, 'rgba(255,255,255,.85)', 'left', 984);
 }
+// ässät vs virheet: kaksiosainen palkki (vihreä = ässät, punainen = virheet)
+function aceBar(x, a, b, w, h, ace, err) {
+  const t = ace + err; x.fillStyle = '#e4dff0'; rrect(x, a, b, w, h, h / 2); x.fill();
+  if (!t) return;
+  const wa = Math.round(w * ace / t); x.save(); rrect(x, a, b, w, h, h / 2); x.clip();
+  x.fillStyle = IC.ok; x.fillRect(a, b, wa, h); x.fillStyle = IC.bad; x.fillRect(a + wa, b, w - wa, h); x.restore();
+}
 const toneCol = (v, ok, mid) => v == null ? IC.mut : v >= ok ? IC.ok : v >= mid ? IC.mid : IC.bad;
 function imgInsights(x) {
   const good = [], bad = [];
@@ -1051,12 +1058,13 @@ async function teamImage(d) {
   x.fillStyle = IC.bg; x.fillRect(0, 0, 1080, 1350);
   imgHead(x, logo, 'JOUKKUETILASTOT', d.title, d.sub);
   const c = calc(d.tot), er = c.rec ? Math.round(c.recErr / c.rec * 100) : null;
-  const tile = (a, b, label, val, col, l1, l2) => {
+  const tile = (a, b, label, val, col, l1, l2, ab) => {
     x.fillStyle = '#fff'; rrect(x, a, b, 486, 260, 26); x.fill(); x.fillStyle = col; rrect(x, a, b, 14, 260, 7); x.fill();
-    txt(x, label, a + 42, b + 52, 25, 800, IC.mut); txt(x, val, a + 42, b + 164, 118, 800, col, 'left', 410);
+    txt(x, label, a + 42, b + 52, 25, 800, IC.mut); txt(x, val, a + 42, b + 160, 112, 800, col, 'left', 410);
+    if (ab) aceBar(x, a + 42, b + 172, 402, 14, ab[0], ab[1]);
     txt(x, l1, a + 42, b + 210, 29, 600, IC.ink, 'left', 430); txt(x, l2, a + 42, b + 244, 26, 500, IC.mut, 'left', 430);
   };
-  tile(48, 340, 'SYÖTTÖ ILMAN VIRHETTÄ', c.srvPct == null ? '–' : c.srvPct + ' %', toneCol(c.srvPct, 80, 70), `${c.ace} ässää · ${c.srvErr} virhettä`, `${c.srv} syöttöä`);
+  tile(48, 340, 'SYÖTTÖ: ÄSSÄT VS VIRHEET', `${c.ace} – ${c.srvErr}`, c.ace >= c.srvErr ? IC.ok : IC.bad, `ässää ${c.ace} · virheitä ${c.srvErr}`, `${c.srv} syöttöä${c.srvPct == null ? '' : ' · ' + c.srvPct + ' % ilman virhettä'}`, [c.ace, c.srvErr]);
   tile(546, 340, 'VASTAANOTTO, HYVÄT', c.recPct == null ? '–' : c.recPct + ' %', toneCol(c.recPct, 50, 35), er == null ? '' : `virheitä ${er} % (${c.recErr}/${c.rec})`, `${c.rec} vastaanottoa`);
   tile(48, 630, 'HYÖKKÄYSPISTEET', String(c.pt), IC.pur, `${c.err} hyökkäysvirhettä`, c.attIn > 0 && c.attPct != null ? `tehokkuus ${c.attPct} %` : `${c.pts} pistettä yhteensä`);
   tile(546, 630, 'TORJUNTAPISTEET', String(c.blk), IC.pur, `${c.blkSoft} vaimennusta`, `${c.net} verkkovirhettä`);
@@ -1064,22 +1072,13 @@ async function teamImage(d) {
   const bars = (d.bars || []).filter(b => b.v != null);
   if (bars.length) {
     txt(x, d.barsTitle, 48, y + 32, 27, 800, IC.mut);
-    const n = bars.length, gap = 24, bw = Math.min(110, (984 - gap * (n - 1)) / n), tw = bw * n + gap * (n - 1), x0 = 48 + (984 - tw) / 2, base = y + 150, mh = 90;
+    const n = bars.length, gap = 24, bw = Math.min(110, (984 - gap * (n - 1)) / n), tw = bw * n + gap * (n - 1), x0 = 48 + (984 - tw) / 2, base = y + 250, mh = 190;
     bars.forEach((b, i) => {
       const h = Math.max(6, mh * b.v / 100), bx = x0 + i * (bw + gap);
       x.fillStyle = toneCol(b.v, 50, 35); rrect(x, bx, base - h, bw, h, 10); x.fill();
       txt(x, b.v + ' %', bx + bw / 2, base - h - 10, 26, 800, IC.ink, 'center'); txt(x, b.l, bx + bw / 2, base + 30, 24, 600, IC.mut, 'center', bw + gap);
     });
-    y += 200;
   }
-  const ins = imgInsights(c), colW = 470;
-  const block = (a, title, col, list) => {
-    x.fillStyle = col; x.beginPath(); x.arc(a + 12, y + 24, 12, 0, 7); x.fill(); txt(x, title, a + 36, y + 34, 30, 800, IC.ink);
-    let yy = y + 78;
-    for (const s of list) for (const l of wrapLines(x, s, 27, 500, colW - 10)) { txt(x, l, a, yy, 27, 500, IC.ink); yy += 34; }
-    if (!list.length) txt(x, 'Ei erityistä huomioitavaa', a, yy, 27, 500, IC.mut);
-  };
-  block(48, 'Hyvää', IC.ok, ins.good); block(562, 'Kehitettävää', IC.mid, ins.bad);
   txt(x, 'JyväsLentis · Pelitilastot', 540, 1330, 24, 600, IC.mut, 'center');
   return cv;
 }
@@ -1153,36 +1152,29 @@ async function storyShell(kicker, title, sub) {
 async function teamStory(d) {
   const { cv, x } = await storyShell('JOUKKUETILASTOT', d.title, d.sub);
   const c = calc(d.tot), er = c.rec ? Math.round(c.recErr / c.rec * 100) : null, tw = 471, th = 250;
-  const tile = (a, b, label, val, col, l1, l2) => {
+  const tile = (a, b, label, val, col, l1, l2, ab) => {
     x.fillStyle = 'rgba(255,255,255,.96)'; rrect(x, a, b, tw, th, 26); x.fill(); x.fillStyle = col; rrect(x, a, b, 14, th, 7); x.fill();
-    txt(x, label, a + 40, b + 50, 23, 800, IC.mut, 'left', tw - 60); txt(x, val, a + 40, b + 152, 108, 800, col, 'left', tw - 70);
+    txt(x, label, a + 40, b + 50, 23, 800, IC.mut, 'left', tw - 60); txt(x, val, a + 40, b + 148, 104, 800, col, 'left', tw - 70);
+    if (ab) aceBar(x, a + 40, b + 162, tw - 80, 12, ab[0], ab[1]);
     txt(x, l1, a + 40, b + 200, 27, 600, IC.ink, 'left', tw - 60); txt(x, l2, a + 40, b + 232, 24, 500, IC.mut, 'left', tw - 60);
   };
-  tile(60, 620, 'SYÖTTÖ ILMAN VIRHETTÄ', c.srvPct == null ? '–' : c.srvPct + ' %', toneCol(c.srvPct, 80, 70), `${c.ace} ässää · ${c.srvErr} virhettä`, `${c.srv} syöttöä`);
+  tile(60, 620, 'SYÖTTÖ: ÄSSÄT VS VIRHEET', `${c.ace} – ${c.srvErr}`, c.ace >= c.srvErr ? IC.ok : IC.bad, `ässää ${c.ace} · virheitä ${c.srvErr}`, `${c.srv} syöttöä${c.srvPct == null ? '' : ' · ' + c.srvPct + ' % ilman virhettä'}`, [c.ace, c.srvErr]);
   tile(549, 620, 'VASTAANOTTO, HYVÄT', c.recPct == null ? '–' : c.recPct + ' %', toneCol(c.recPct, 50, 35), er == null ? '' : `virheitä ${er} % (${c.recErr}/${c.rec})`, `${c.rec} vastaanottoa`);
   tile(60, 892, 'HYÖKKÄYSPISTEET', String(c.pt), IC.pur, `${c.err} hyökkäysvirhettä`, c.attIn > 0 && c.attPct != null ? `tehokkuus ${c.attPct} %` : `${c.pts} pistettä yhteensä`);
   tile(549, 892, 'TORJUNTAPISTEET', String(c.blk), IC.pur, `${c.blkSoft} vaimennusta`, `${c.net} verkkovirhettä`);
   let y = 1180;
   const bars = (d.bars || []).filter(b => b.v != null);
   if (bars.length) {
-    x.fillStyle = 'rgba(255,255,255,.96)'; rrect(x, 60, y, 960, 205, 26); x.fill();
-    txt(x, d.barsTitle, 90, y + 42, 23, 800, IC.mut, 'left', 900);
-    const n = bars.length, gap = 22, bw = Math.min(104, (880 - gap * (n - 1)) / n), tw2 = bw * n + gap * (n - 1), x0 = 60 + (960 - tw2) / 2, base = y + 150, mh = 70;
+    x.fillStyle = 'rgba(255,255,255,.96)'; rrect(x, 60, y, 960, 340, 26); x.fill();
+    txt(x, d.barsTitle, 90, y + 46, 23, 800, IC.mut, 'left', 900);
+    const n = bars.length, gap = 22, bw = Math.min(104, (880 - gap * (n - 1)) / n), tw2 = bw * n + gap * (n - 1), x0 = 60 + (960 - tw2) / 2, base = y + 270, mh = 170;
     bars.forEach((b, i) => {
       const h = Math.max(6, mh * b.v / 100), bx = x0 + i * (bw + gap);
       x.fillStyle = toneCol(b.v, 50, 35); rrect(x, bx, base - h, bw, h, 10); x.fill();
       txt(x, b.v + ' %', bx + bw / 2, base - h - 8, 23, 800, IC.ink, 'center'); txt(x, b.l, bx + bw / 2, base + 30, 22, 600, IC.mut, 'center', bw + gap);
     });
-    y += 225;
+    y += 360;
   }
-  const ins = imgInsights(c), colW = 450;
-  const block = (a, title, col, list) => {
-    x.fillStyle = col; x.beginPath(); x.arc(a + 12, y + 24, 12, 0, 7); x.fill(); txt(x, title, a + 36, y + 34, 30, 800, '#fff');
-    let yy = y + 78;
-    for (const t of list) for (const l of wrapLines(x, t, 26, 500, colW - 10)) { if (yy < 1690) txt(x, l, a, yy, 26, 500, '#fff'); yy += 33; }
-    if (!list.length) txt(x, 'Ei erityistä huomioitavaa', a, yy, 26, 500, 'rgba(255,255,255,.7)');
-  };
-  block(60, 'Hyvää', IC.ok, ins.good); block(560, 'Kehitettävää', IC.mid, ins.bad);
   return cv;
 }
 async function playersStory(d) {
